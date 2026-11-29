@@ -186,8 +186,9 @@ i64 find_bin(ArrayRef<f64> edges, f64 v) noexcept {
 // 1. 2D Polygons
 // ============================================================================
 
-f64 polyarea(ArrayRef<f64> x, ArrayRef<f64> y) noexcept {
-    const usize n = keel::min(x.size(), y.size());
+Result<f64> polyarea(ArrayRef<f64> x, ArrayRef<f64> y) noexcept {
+    if (x.size() != y.size()) return ErrorCode::InvalidArgument;
+    const usize n = x.size();
     if (n < 3) return 0.0;
     f64 s = 0.0;
     for (usize i = 0; i < n; ++i) {
@@ -198,7 +199,8 @@ f64 polyarea(ArrayRef<f64> x, ArrayRef<f64> y) noexcept {
 }
 
 bool inpolygon_point(f64 xq, f64 yq, ArrayRef<f64> xv, ArrayRef<f64> yv) noexcept {
-    const usize nv = keel::min(xv.size(), yv.size());
+    if (xv.size() != yv.size()) return false;
+    const usize nv = xv.size();
     if (nv < 3 || !is_finite(xq) || !is_finite(yq)) return false;
     bool inside = false;
     usize j = nv - 1;
@@ -207,7 +209,6 @@ bool inpolygon_point(f64 xq, f64 yq, ArrayRef<f64> xv, ArrayRef<f64> yv) noexcep
         const f64 yi = yv[i];
         const f64 xj = xv[j];
         const f64 yj = yv[j];
-        // Boundary (edge & vertex) inclusion check.
         const f64 dx = xj - xi;
         const f64 dy = yj - yi;
         const f64 len2 = dx * dx + dy * dy;
@@ -232,25 +233,30 @@ bool inpolygon_point(f64 xq, f64 yq, ArrayRef<f64> xv, ArrayRef<f64> yv) noexcep
     return inside;
 }
 
-void inpolygon(ArrayRef<f64> xq, ArrayRef<f64> yq, ArrayRef<f64> xv, ArrayRef<f64> yv,
-               MutArrayRef<u8> out) noexcept {
-    const usize nq = keel::min(keel::min(xq.size(), yq.size()), out.size());
-    const usize nv = keel::min(xv.size(), yv.size());
+Error inpolygon(ArrayRef<f64> xq, ArrayRef<f64> yq, ArrayRef<f64> xv, ArrayRef<f64> yv,
+                MutByteRef out) noexcept {
+    const usize nq = xq.size();
+    if (yq.size() != nq || xv.size() != yv.size() || out.size() < nq) {
+        return ErrorCode::InvalidArgument;
+    }
+    const usize nv = xv.size();
     if (nv < 3) {
         for (usize q = 0; q < nq; ++q) out[q] = 0;
-        return;
+        return Error::ok();
     }
     for (usize q = 0; q < nq; ++q) {
         out[q] = inpolygon_point(xq[q], yq[q], xv, yv) ? 1 : 0;
     }
+    return Error::ok();
 }
 
 // ============================================================================
 // 2. Convex Hull, Shrink Boundary & 2D Delaunay Triangulation
 // ============================================================================
 
-Array<usize> convhull(ArrayRef<f64> x, ArrayRef<f64> y, Allocator* alloc) {
-    const usize n = keel::min(x.size(), y.size());
+Result<Array<usize>> convhull(ArrayRef<f64> x, ArrayRef<f64> y, Allocator* alloc) {
+    if (x.size() != y.size()) return ErrorCode::InvalidArgument;
+    const usize n = x.size();
     Array<usize> hull(alloc);
     if (n == 0) return hull;
 
@@ -298,11 +304,11 @@ Array<usize> convhull(ArrayRef<f64> x, ArrayRef<f64> y, Allocator* alloc) {
     return hull;
 }
 
-Array<usize> boundary(ArrayRef<f64> x, ArrayRef<f64> y, f64 shrink, Allocator* alloc) {
-    const usize n = keel::min(x.size(), y.size());
-    if (!is_finite(shrink)) shrink = 0.0;
-    if (shrink < 0.0) shrink = 0.0;
-    if (shrink > 1.0) shrink = 1.0;
+Result<Array<usize>> boundary(ArrayRef<f64> x, ArrayRef<f64> y, f64 shrink, Allocator* alloc) {
+    if (x.size() != y.size() || !is_finite(shrink) || shrink < 0.0 || shrink > 1.0) {
+        return ErrorCode::InvalidArgument;
+    }
+    const usize n = x.size();
     if (shrink == 0.0 || n < 4) return convhull(x, y, alloc);
 
     ArenaTemp scratch = get_scratch(alloc);
@@ -398,26 +404,32 @@ Array<usize> boundary(ArrayRef<f64> x, ArrayRef<f64> y, f64 shrink, Allocator* a
     return poly;
 }
 
-Array<Triangle> delaunay(ArrayRef<f64> x, ArrayRef<f64> y, Allocator* alloc) {
-    const usize n = keel::min(x.size(), y.size());
-    return delaunay_impl(x.data(), y.data(), n, alloc);
+Result<Array<Triangle>> delaunay(ArrayRef<f64> x, ArrayRef<f64> y, Allocator* alloc) {
+    if (x.size() != y.size()) return ErrorCode::InvalidArgument;
+    return delaunay_impl(x.data(), y.data(), x.size(), alloc);
 }
 
 // ============================================================================
 // 3. Scattered Data Interpolation
 // ============================================================================
 
-bool griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> xq, ArrayRef<f64> yq,
-              MutArrayRef<f64> out, ScatteredMethod method, Allocator* scratch_alloc) {
+Error griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> xq,
+               ArrayRef<f64> yq, MutArrayRef<f64> out, Allocator* scratch_alloc) {
+    return griddata(x, y, v, xq, yq, ScatteredMethod::Linear, out, scratch_alloc);
+}
+
+Error griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> xq,
+               ArrayRef<f64> yq, ScatteredMethod method, MutArrayRef<f64> out,
+               Allocator* scratch_alloc) {
     const usize n_in = x.size();
-    if (y.size() != n_in || v.size() != n_in) return false;
+    if (y.size() != n_in || v.size() != n_in) return ErrorCode::InvalidArgument;
     const usize nq = xq.size();
-    if (yq.size() != nq || out.size() < nq) return false;
+    if (yq.size() != nq || out.size() < nq) return ErrorCode::InvalidArgument;
 
     const f64 nan = Limits<f64>::quiet_nan();
     if (n_in == 0) {
         for (usize q = 0; q < nq; ++q) out[q] = nan;
-        return true;
+        return Error::ok();
     }
 
     ArenaTemp scratch = get_scratch(scratch_alloc);
@@ -450,7 +462,7 @@ bool griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> x
     }
     if (n == 0) {
         for (usize q = 0; q < nq; ++q) out[q] = nan;
-        return true;
+        return Error::ok();
     }
     for (usize j = 0; j < n; ++j) {
         if (counts[j] > 1) uv[j] /= as<f64>(counts[j]);
@@ -475,7 +487,7 @@ bool griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> x
             }
             out[q] = uv[best_idx];
         }
-        return true;
+        return Error::ok();
     }
 
     if (method == ScatteredMethod::BiharmonicV4) {
@@ -483,7 +495,7 @@ bool griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> x
             for (usize q = 0; q < nq; ++q) {
                 out[q] = (is_finite(xq[q]) && is_finite(yq[q])) ? uv[0] : nan;
             }
-            return true;
+            return Error::ok();
         }
         // Sandwell (1987) biharmonic spline interpolation: G * w = uv.
         Array<f64> g(n * n, 0.0, salloc);
@@ -538,12 +550,12 @@ bool griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> x
             }
             out[q] = acc;
         }
-        return true;
+        return Error::ok();
     }
 
     if (n < 3) {
         for (usize q = 0; q < nq; ++q) out[q] = nan;
-        return true;
+        return Error::ok();
     }
 
     Array<Triangle> tris = delaunay_impl(ux.data(), uy.data(), n, salloc);
@@ -791,7 +803,7 @@ bool griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> x
             }
             if (!found) out[q] = nan;
         }
-        return true;
+        return Error::ok();
     }
 
     if (method == ScatteredMethod::Natural) {
@@ -930,7 +942,7 @@ bool griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> x
             }
             out[q] = nat_val;
         }
-        return true;
+        return Error::ok();
     }
 
     for (usize q = 0; q < nq; ++q) {
@@ -961,24 +973,27 @@ bool griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> x
         }
         if (!found) out[q] = nan;
     }
-    return true;
+    return Error::ok();
 }
 
-bool griddatan_nearest(ArrayRef<f64> x_colmajor, usize m, usize dims, ArrayRef<f64> v,
-                       ArrayRef<f64> xi_colmajor, usize k, MutArrayRef<f64> out) noexcept {
-    if (dims == 0 || (m > 0 && x_colmajor.size() / dims < m) || v.size() < m ||
-        (k > 0 && xi_colmajor.size() / dims < k) || out.size() < k) {
-        return false;
-    }
+Error griddatan_nearest(MatRef<f64> x, ArrayRef<f64> v, MatRef<f64> xi,
+                        MutArrayRef<f64> out) noexcept {
+    const usize m = x.rows();
+    const usize dims = x.cols();
+    const usize k = xi.rows();
+    if (v.size() != m || out.size() < k) return ErrorCode::InvalidArgument;
+    if (k == 0) return Error::ok();
     const f64 nan = Limits<f64>::quiet_nan();
     if (m == 0) {
         for (usize q = 0; q < k; ++q) out[q] = nan;
-        return true;
+        return Error::ok();
     }
+    if (dims == 0 || xi.cols() != dims) return ErrorCode::InvalidArgument;
+
     for (usize q = 0; q < k; ++q) {
         bool q_finite = true;
         for (usize c = 0; c < dims; ++c) {
-            if (!is_finite(xi_colmajor[c * k + q])) {
+            if (!is_finite(xi(q, c))) {
                 q_finite = false;
                 break;
             }
@@ -992,7 +1007,7 @@ bool griddatan_nearest(ArrayRef<f64> x_colmajor, usize m, usize dims, ArrayRef<f
         for (usize i = 0; i < m; ++i) {
             f64 d2 = 0.0;
             for (usize c = 0; c < dims; ++c) {
-                const f64 dc = xi_colmajor[c * k + q] - x_colmajor[c * m + i];
+                const f64 dc = xi(q, c) - x(i, c);
                 d2 += dc * dc;
             }
             if (d2 < best) {
@@ -1002,43 +1017,47 @@ bool griddatan_nearest(ArrayRef<f64> x_colmajor, usize m, usize dims, ArrayRef<f
         }
         out[q] = (best_idx != kInvalidIndex) ? v[best_idx] : nan;
     }
-    return true;
+    return Error::ok();
 }
 
 // ============================================================================
 // 4. 2D Histogram Binning
 // ============================================================================
 
-void histcounts2(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> xedges, ArrayRef<f64> yedges,
-                 MutArrayRef<f64> out_colmajor) noexcept {
-    if (xedges.size() < 2 || yedges.size() < 2) return;
+Error histcounts2(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> xedges, ArrayRef<f64> yedges,
+                  MutMatRef<f64> out) noexcept {
+    if (x.size() != y.size() || xedges.size() < 2 || yedges.size() < 2) {
+        return ErrorCode::InvalidArgument;
+    }
     const usize nx = xedges.size() - 1;
     const usize ny = yedges.size() - 1;
-    if (out_colmajor.size() < nx * ny) return;
-    for (usize i = 0; i < nx * ny; ++i) out_colmajor[i] = 0.0;
+    if (out.rows() != nx || out.cols() != ny) return ErrorCode::InvalidArgument;
+    for (usize j = 0; j < ny; ++j) {
+        for (usize i = 0; i < nx; ++i) out(i, j) = 0.0;
+    }
 
-    const usize n = keel::min(x.size(), y.size());
+    const usize n = x.size();
     for (usize i = 0; i < n; ++i) {
         if (!is_finite(x[i]) || !is_finite(y[i])) continue;
         const i64 bx = find_bin(xedges, x[i]);
         const i64 by = find_bin(yedges, y[i]);
         if (bx < 0 || by < 0) continue;
-        out_colmajor[as<usize>(by) * nx + as<usize>(bx)] += 1.0;
+        out(as<usize>(bx), as<usize>(by)) += 1.0;
     }
+    return Error::ok();
 }
 
 // ============================================================================
 // 5. Linear Assignment / Bipartite Matching (Jonker-Volgenant Hungarian)
 // ============================================================================
 
-MatchpairsOutput matchpairs(ArrayRef<f64> cost_colmajor, usize rows, usize cols, f64 cost_unmatched,
-                            bool maximize, Allocator* alloc) {
+Result<MatchpairsOutput> matchpairs(MatRef<f64> cost, f64 cost_unmatched, bool maximize,
+                                    Allocator* alloc) {
+    if (is_nan(cost_unmatched)) return ErrorCode::InvalidArgument;
     MatchpairsOutput res(alloc);
-    if (rows == 0 || cols == 0 || cost_colmajor.size() / cols < rows || is_nan(cost_unmatched)) {
-        res.unmatched_rows.reserve(rows);
-        for (usize i = 0; i < rows; ++i) res.unmatched_rows.push_back(i);
-        res.unmatched_cols.reserve(cols);
-        for (usize j = 0; j < cols; ++j) res.unmatched_cols.push_back(j);
+    const usize rows = cost.rows();
+    const usize cols = cost.cols();
+    if (rows == 0 || cols == 0) {
         return res;
     }
 
@@ -1046,14 +1065,14 @@ MatchpairsOutput matchpairs(ArrayRef<f64> cost_colmajor, usize rows, usize cols,
     f64 max_finite = is_finite(cost_unmatched) ? keel::abs(cost_unmatched) : 0.0;
     for (usize i = 0; i < rows; ++i) {
         for (usize j = 0; j < cols; ++j) {
-            const f64 v = cost_colmajor[j * rows + i];
+            const f64 v = cost(i, j);
             if (is_finite(v)) max_finite = keel::max(max_finite, keel::abs(v));
         }
     }
-    // Scale forbidden-arc sentinel dynamically above any finite total assignment cost.
     const f64 big_cost = keel::max(1e15, 1e6 * (as<f64>(n) + 1.0) * (max_finite + 1.0));
     const f64 cu_raw = maximize ? -cost_unmatched : cost_unmatched;
-    const f64 cu_signed = is_finite(cu_raw) ? cu_raw : ((cu_raw > 0.0) ? (0.25 * big_cost) : (-0.25 * big_cost));
+    const f64 cu_signed =
+        is_finite(cu_raw) ? cu_raw : ((cu_raw > 0.0) ? (0.25 * big_cost) : (-0.25 * big_cost));
 
     ArenaTemp scratch = get_scratch(alloc);
     Allocator* salloc = scratch.allocator();
@@ -1061,7 +1080,7 @@ MatchpairsOutput matchpairs(ArrayRef<f64> cost_colmajor, usize rows, usize cols,
     Array<f64> a(n * n, big_cost, salloc);
     for (usize i = 0; i < rows; ++i) {
         for (usize j = 0; j < cols; ++j) {
-            const f64 v = cost_colmajor[j * rows + i];
+            const f64 v = cost(i, j);
             if (is_nan(v)) {
                 a[i * n + j] = big_cost;
             } else {
@@ -1134,7 +1153,7 @@ MatchpairsOutput matchpairs(ArrayRef<f64> cost_colmajor, usize rows, usize cols,
     for (usize i = 0; i < rows; ++i) {
         const i32 j = row_assign[i];
         if (j >= 0 && as<usize>(j) < cols) {
-            const f64 orig = cost_colmajor[as<usize>(j) * rows + i];
+            const f64 orig = cost(i, as<usize>(j));
             const f64 cv = maximize ? -orig : orig;
             if (!is_nan(orig) && (!is_inf(cv) || cv < 0.0)) {
                 res.matches.push_back(PairIndex{i, as<usize>(j)});
