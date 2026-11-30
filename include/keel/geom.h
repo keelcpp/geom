@@ -16,14 +16,19 @@ namespace keel::geom {
 
 /// Unsigned area of a 2D polygon via the shoelace formula (returns 0 if n < 3,
 /// or InvalidArgument if `x.size() != y.size()`).
-Result<f64> polyarea(ArrayRef<f64> x, ArrayRef<f64> y) noexcept;
+[[nodiscard]] Result<f64> polyarea(ArrayRef<f64> x, ArrayRef<f64> y) noexcept;
 
-/// Point-in-polygon ray-casting test for a single query point (xq, yq).
-[[nodiscard]] bool inpolygon_point(f64 xq, f64 yq, ArrayRef<f64> xv, ArrayRef<f64> yv) noexcept;
+/// Point-in-polygon ray-casting test for a single query point `(xq, yq)`.
+/// Returns `ErrorCode::InvalidArgument` if `xv.size() != yv.size()`, `xv.size() < 3`,
+/// or any query/vertex coordinate is non-finite.
+[[nodiscard]] Result<bool> inpolygon_point(f64 xq, f64 yq, ArrayRef<f64> xv,
+                                           ArrayRef<f64> yv) noexcept;
 
-/// Batch point-in-polygon test: writes 1 (inside) or 0 (outside) to `out`.
-Error inpolygon(ArrayRef<f64> xq, ArrayRef<f64> yq, ArrayRef<f64> xv, ArrayRef<f64> yv,
-                MutByteRef out) noexcept;
+/// Batch point-in-polygon test: writes 1 (inside/on-boundary) or 0 (outside or non-finite query) to `out`.
+/// Returns `ErrorCode::InvalidArgument` if `xq.size() != yq.size()`, `xv.size() != yv.size()`,
+/// `xv.size() < 3`, `out.size() < xq.size()`, or any polygon vertex is non-finite.
+[[nodiscard]] Error inpolygon(ArrayRef<f64> xq, ArrayRef<f64> yq, ArrayRef<f64> xv,
+                              ArrayRef<f64> yv, MutByteRef out) noexcept;
 
 // ============================================================================
 // 2. Convex Hull, Shrink Boundary & 2D Delaunay Triangulation
@@ -31,12 +36,13 @@ Error inpolygon(ArrayRef<f64> xq, ArrayRef<f64> yq, ArrayRef<f64> xv, ArrayRef<f
 
 /// 2D convex hull via Andrew's monotone chain.
 /// Returns 0-based vertex indices in CCW order with the start vertex repeated at the end.
-Result<Array<usize>> convhull(ArrayRef<f64> x, ArrayRef<f64> y, Allocator* alloc = nullptr);
+[[nodiscard]] Result<Array<usize>> convhull(ArrayRef<f64> x, ArrayRef<f64> y,
+                                            Allocator* alloc = nullptr);
 
 /// 2D shrink-factor boundary (`shrink` in `[0, 1]`; `0` => convex hull, `1` => tightest boundary).
 /// Returns 0-based vertex indices forming a closed loop.
-Result<Array<usize>> boundary(ArrayRef<f64> x, ArrayRef<f64> y, f64 shrink = 0.5,
-                              Allocator* alloc = nullptr);
+[[nodiscard]] Result<Array<usize>> boundary(ArrayRef<f64> x, ArrayRef<f64> y, f64 shrink = 0.5,
+                                            Allocator* alloc = nullptr);
 
 struct Triangle {
     usize v0 = 0;
@@ -45,7 +51,8 @@ struct Triangle {
 };
 
 /// 2D Delaunay triangulation returning 0-based CCW vertex index triples.
-Result<Array<Triangle>> delaunay(ArrayRef<f64> x, ArrayRef<f64> y, Allocator* alloc = nullptr);
+[[nodiscard]] Result<Array<Triangle>> delaunay(ArrayRef<f64> x, ArrayRef<f64> y,
+                                               Allocator* alloc = nullptr);
 
 // ============================================================================
 // 3. Scattered Data Interpolation (2D griddata & ND nearest)
@@ -61,27 +68,29 @@ enum class ScatteredMethod : u8 {
 
 /// 2D scattered data interpolation at query points `(xq, yq)`.
 /// Coincident sample points are averaged automatically. Out-of-hull linear queries yield NaN.
-Error griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> xq,
-               ArrayRef<f64> yq, MutArrayRef<f64> out, Allocator* scratch = nullptr);
+[[nodiscard]] Error griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> xq,
+                             ArrayRef<f64> yq, MutArrayRef<f64> out, Allocator* scratch = nullptr);
 
-Error griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> xq,
-               ArrayRef<f64> yq, ScatteredMethod method, MutArrayRef<f64> out,
-               Allocator* scratch = nullptr);
+[[nodiscard]] Error griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> xq,
+                             ArrayRef<f64> yq, ScatteredMethod method, MutArrayRef<f64> out,
+                             Allocator* scratch = nullptr);
 
 /// ND nearest-neighbor scattered interpolation.
 /// `x` has shape `(m x dims)` (column-major), `v` has length `m`, `xi` has shape `(k x dims)`,
 /// `out` has length `>= k`.
-Error griddatan_nearest(MatRef<f64> x, ArrayRef<f64> v, MatRef<f64> xi,
-                        MutArrayRef<f64> out) noexcept;
+[[nodiscard]] Error griddatan_nearest(MatRef<f64> x, ArrayRef<f64> v, MatRef<f64> xi,
+                                      MutArrayRef<f64> out) noexcept;
 
 // ============================================================================
 // 4. 2D Histogram Binning
 // ============================================================================
 
-/// Bins 2D samples `(x, y)` into column-major `out` of shape `(xedges.size()-1) x (yedges.size()-1)`.
+/// Bins 2D samples `(x, y)` into column-major `out` of shape `(xedges.size() - 1) x (yedges.size() - 1)`,
+/// where `out(i, j)` counts samples falling in x-bin `i` and y-bin `j` (matching MATLAB `histcounts2`).
+/// Requires strictly increasing finite `xedges` and `yedges` (length >= 2).
 /// Rightmost bin edges are inclusive; non-finite or out-of-range samples are ignored.
-Error histcounts2(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> xedges, ArrayRef<f64> yedges,
-                  MutMatRef<f64> out) noexcept;
+[[nodiscard]] Error histcounts2(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> xedges,
+                                ArrayRef<f64> yedges, MutMatRef<f64> out) noexcept;
 
 // ============================================================================
 // 5. Linear Assignment / Bipartite Matching (Jonker-Volgenant Hungarian)
@@ -92,18 +101,19 @@ struct PairIndex {
     usize col = 0;
 };
 
-struct MatchpairsOutput {
+struct MatchpairsResult {
     Array<PairIndex> matches;
     Array<usize> unmatched_rows;
     Array<usize> unmatched_cols;
 
-    explicit MatchpairsOutput(Allocator* alloc = nullptr) noexcept
+    explicit MatchpairsResult(Allocator* alloc = nullptr) noexcept
         : matches(alloc), unmatched_rows(alloc), unmatched_cols(alloc) {}
 };
 
 /// Solves rectangular linear assignment on column-major `cost` of shape `(rows x cols)`
 /// with per-row/per-col unmatched penalty `cost_unmatched` (0-based indices in output).
-Result<MatchpairsOutput> matchpairs(MatRef<f64> cost, f64 cost_unmatched, bool maximize = false,
-                                    Allocator* alloc = nullptr);
+[[nodiscard]] Result<MatchpairsResult> matchpairs(MatRef<f64> cost, f64 cost_unmatched,
+                                                  bool maximize = false,
+                                                  Allocator* alloc = nullptr);
 
 } // namespace keel::geom

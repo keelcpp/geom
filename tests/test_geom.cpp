@@ -32,12 +32,15 @@ void test_polygon_and_hull() {
     const keel::f64 sq_y[4] = {0.0, 0.0, 3.0, 3.0};
     CHECK(!keel::geom::polyarea({sq_x, 4}, {sq_y, 3}).is_ok());
     CHECK_NEAR(keel::geom::polyarea({sq_x, 4}, {sq_y, 4}).value(), 6.0, 1e-14);
-    CHECK(keel::geom::inpolygon_point(1.0, 1.5, {sq_x, 4}, {sq_y, 4}));
-    CHECK(!keel::geom::inpolygon_point(3.0, 1.5, {sq_x, 4}, {sq_y, 4}));
-    CHECK(keel::geom::inpolygon_point(0.0, 0.0, {sq_x, 4}, {sq_y, 4}));
-    CHECK(keel::geom::inpolygon_point(2.0, 1.5, {sq_x, 4}, {sq_y, 4}));
-    CHECK(keel::geom::inpolygon_point(1.0, 3.0, {sq_x, 4}, {sq_y, 4}));
-    CHECK(!keel::geom::inpolygon_point(keel::kNaN, 1.0, {sq_x, 4}, {sq_y, 4}));
+    CHECK(keel::geom::inpolygon_point(1.0, 1.5, {sq_x, 4}, {sq_y, 4}).value());
+    CHECK(!keel::geom::inpolygon_point(3.0, 1.5, {sq_x, 4}, {sq_y, 4}).value());
+    CHECK(keel::geom::inpolygon_point(0.0, 0.0, {sq_x, 4}, {sq_y, 4}).value());
+    CHECK(keel::geom::inpolygon_point(2.0, 1.5, {sq_x, 4}, {sq_y, 4}).value());
+    CHECK(keel::geom::inpolygon_point(1.0, 3.0, {sq_x, 4}, {sq_y, 4}).value());
+    CHECK(keel::geom::inpolygon_point(keel::kNaN, 1.0, {sq_x, 4}, {sq_y, 4}).error() ==
+          keel::ErrorCode::InvalidArgument);
+    CHECK(keel::geom::inpolygon_point(1.0, 1.0, {sq_x, 2}, {sq_y, 2}).error() ==
+          keel::ErrorCode::InvalidArgument);
 
     const keel::f64 px[6] = {0.0, 2.0, 2.0, 0.0, 1.0, 0.5};
     const keel::f64 py[6] = {0.0, 0.0, 2.0, 2.0, 1.0, 1.2};
@@ -186,6 +189,15 @@ void test_histcounts2_and_matchpairs() {
     CHECK(counts[1] == 1.0);
     CHECK(counts[2] == 0.0);
     CHECK(counts[3] == 1.0);
+
+    const keel::f64 bad_edges[3] = {0.0, 2.0, 1.0};
+    const keel::f64 nan_edges[3] = {0.0, keel::kNaN, 2.0};
+    CHECK(keel::geom::histcounts2({hx, 4}, {hy, 4}, {bad_edges, 3}, {ye, 3},
+                                  keel::MutMatRef<keel::f64>(counts, 2, 2))
+              .error() == keel::ErrorCode::InvalidArgument);
+    CHECK(keel::geom::histcounts2({hx, 4}, {hy, 4}, {xe, 3}, {nan_edges, 3},
+                                  keel::MutMatRef<keel::f64>(counts, 2, 2))
+              .error() == keel::ErrorCode::InvalidArgument);
 
     const keel::f64 cost[4] = {1.0, 100.0, 100.0, 2.0};
     const keel::MatRef<keel::f64> cost_ref(cost, 2, 2);

@@ -180,28 +180,8 @@ i64 find_bin(ArrayRef<f64> edges, f64 v) noexcept {
     return -1;
 }
 
-} // namespace
-
-// ============================================================================
-// 1. 2D Polygons
-// ============================================================================
-
-Result<f64> polyarea(ArrayRef<f64> x, ArrayRef<f64> y) noexcept {
-    if (x.size() != y.size()) return ErrorCode::InvalidArgument;
-    const usize n = x.size();
-    if (n < 3) return 0.0;
-    f64 s = 0.0;
-    for (usize i = 0; i < n; ++i) {
-        const usize j = (i + 1 == n) ? 0 : (i + 1);
-        s += x[i] * y[j] - x[j] * y[i];
-    }
-    return 0.5 * keel::abs(s);
-}
-
-bool inpolygon_point(f64 xq, f64 yq, ArrayRef<f64> xv, ArrayRef<f64> yv) noexcept {
-    if (xv.size() != yv.size()) return false;
+bool inpolygon_point_unchecked(f64 xq, f64 yq, ArrayRef<f64> xv, ArrayRef<f64> yv) noexcept {
     const usize nv = xv.size();
-    if (nv < 3 || !is_finite(xq) || !is_finite(yq)) return false;
     bool inside = false;
     usize j = nv - 1;
     for (usize i = 0; i < nv; ++i) {
@@ -233,19 +213,60 @@ bool inpolygon_point(f64 xq, f64 yq, ArrayRef<f64> xv, ArrayRef<f64> yv) noexcep
     return inside;
 }
 
-Error inpolygon(ArrayRef<f64> xq, ArrayRef<f64> yq, ArrayRef<f64> xv, ArrayRef<f64> yv,
-                MutByteRef out) noexcept {
-    const usize nq = xq.size();
-    if (yq.size() != nq || xv.size() != yv.size() || out.size() < nq) {
+bool valid_strict_edges(ArrayRef<f64> edges) noexcept {
+    const usize n = edges.size();
+    if (n < 2 || !is_finite(edges[0])) return false;
+    for (usize i = 1; i < n; ++i) {
+        if (!is_finite(edges[i]) || !(edges[i] > edges[i - 1])) return false;
+    }
+    return true;
+}
+
+} // namespace
+
+// ============================================================================
+// 1. 2D Polygons
+// ============================================================================
+
+Result<f64> polyarea(ArrayRef<f64> x, ArrayRef<f64> y) noexcept {
+    if (x.size() != y.size()) return ErrorCode::InvalidArgument;
+    const usize n = x.size();
+    if (n < 3) return 0.0;
+    f64 s = 0.0;
+    for (usize i = 0; i < n; ++i) {
+        const usize j = (i + 1 == n) ? 0 : (i + 1);
+        s += x[i] * y[j] - x[j] * y[i];
+    }
+    return 0.5 * keel::abs(s);
+}
+
+Result<bool> inpolygon_point(f64 xq, f64 yq, ArrayRef<f64> xv, ArrayRef<f64> yv) noexcept {
+    if (xv.size() != yv.size() || xv.size() < 3 || !is_finite(xq) || !is_finite(yq)) {
         return ErrorCode::InvalidArgument;
     }
     const usize nv = xv.size();
-    if (nv < 3) {
-        for (usize q = 0; q < nq; ++q) out[q] = 0;
-        return Error::ok();
+    for (usize i = 0; i < nv; ++i) {
+        if (!is_finite(xv[i]) || !is_finite(yv[i])) return ErrorCode::InvalidArgument;
+    }
+    return inpolygon_point_unchecked(xq, yq, xv, yv);
+}
+
+Error inpolygon(ArrayRef<f64> xq, ArrayRef<f64> yq, ArrayRef<f64> xv, ArrayRef<f64> yv,
+                MutByteRef out) noexcept {
+    const usize nq = xq.size();
+    const usize nv = xv.size();
+    if (yq.size() != nq || xv.size() != yv.size() || nv < 3 || out.size() < nq) {
+        return ErrorCode::InvalidArgument;
+    }
+    for (usize i = 0; i < nv; ++i) {
+        if (!is_finite(xv[i]) || !is_finite(yv[i])) return ErrorCode::InvalidArgument;
     }
     for (usize q = 0; q < nq; ++q) {
-        out[q] = inpolygon_point(xq[q], yq[q], xv, yv) ? 1 : 0;
+        if (!is_finite(xq[q]) || !is_finite(yq[q])) {
+            out[q] = 0;
+        } else {
+            out[q] = inpolygon_point_unchecked(xq[q], yq[q], xv, yv) ? 1 : 0;
+        }
     }
     return Error::ok();
 }
@@ -1026,7 +1047,7 @@ Error griddatan_nearest(MatRef<f64> x, ArrayRef<f64> v, MatRef<f64> xi,
 
 Error histcounts2(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> xedges, ArrayRef<f64> yedges,
                   MutMatRef<f64> out) noexcept {
-    if (x.size() != y.size() || xedges.size() < 2 || yedges.size() < 2) {
+    if (x.size() != y.size() || !valid_strict_edges(xedges) || !valid_strict_edges(yedges)) {
         return ErrorCode::InvalidArgument;
     }
     const usize nx = xedges.size() - 1;
@@ -1051,10 +1072,10 @@ Error histcounts2(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> xedges, ArrayR
 // 5. Linear Assignment / Bipartite Matching (Jonker-Volgenant Hungarian)
 // ============================================================================
 
-Result<MatchpairsOutput> matchpairs(MatRef<f64> cost, f64 cost_unmatched, bool maximize,
+Result<MatchpairsResult> matchpairs(MatRef<f64> cost, f64 cost_unmatched, bool maximize,
                                     Allocator* alloc) {
     if (is_nan(cost_unmatched)) return ErrorCode::InvalidArgument;
-    MatchpairsOutput res(alloc);
+    MatchpairsResult res(alloc);
     const usize rows = cost.rows();
     const usize cols = cost.cols();
     if (rows == 0 || cols == 0) {
