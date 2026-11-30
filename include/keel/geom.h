@@ -69,11 +69,11 @@ enum class ScatteredMethod : u8 {
 /// 2D scattered data interpolation at query points `(xq, yq)`.
 /// Coincident sample points are averaged automatically. Out-of-hull linear queries yield NaN.
 [[nodiscard]] Error griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> xq,
-                             ArrayRef<f64> yq, MutArrayRef<f64> out, Allocator* scratch = nullptr);
+                             ArrayRef<f64> yq, MutArrayRef<f64> out, Allocator* alloc = nullptr);
 
 [[nodiscard]] Error griddata(ArrayRef<f64> x, ArrayRef<f64> y, ArrayRef<f64> v, ArrayRef<f64> xq,
                              ArrayRef<f64> yq, ScatteredMethod method, MutArrayRef<f64> out,
-                             Allocator* scratch = nullptr);
+                             Allocator* alloc = nullptr);
 
 /// ND nearest-neighbor scattered interpolation.
 /// `x` has shape `(m x dims)` (column-major), `v` has length `m`, `xi` has shape `(k x dims)`,
@@ -106,7 +106,8 @@ struct MatchpairsResult {
     Array<usize> unmatched_rows;
     Array<usize> unmatched_cols;
 
-    explicit MatchpairsResult(Allocator* alloc = nullptr) noexcept
+    MatchpairsResult() noexcept = default;
+    explicit MatchpairsResult(Allocator* alloc) noexcept
         : matches(alloc), unmatched_rows(alloc), unmatched_cols(alloc) {}
 };
 
