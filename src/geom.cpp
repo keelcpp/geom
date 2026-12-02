@@ -43,8 +43,8 @@ f64 in_circle_det(const f64* x, const f64* y, usize a, usize b, usize c, usize p
 
 bool circumcenter(f64 ax, f64 ay, f64 bx, f64 by, f64 cx, f64 cy, f64& ox, f64& oy) noexcept {
     const f64 d = 2.0 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
-    const f64 scale = max(1.0, max(abs(ax - bx), abs(ay - by)) * max(abs(ax - cx), abs(ay - cy)));
-    if (abs(d) <= 1e-14 * scale) return false;
+    const f64 scale = max(1.0, max(keel::abs(ax - bx), keel::abs(ay - by)) * max(keel::abs(ax - cx), keel::abs(ay - cy)));
+    if (keel::abs(d) <= 1e-14 * scale) return false;
     const f64 a2 = ax * ax + ay * ay;
     const f64 b2 = bx * bx + by * by;
     const f64 c2 = cx * cx + cy * cy;
