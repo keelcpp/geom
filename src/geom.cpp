@@ -1,11 +1,13 @@
-#include "keel/geom.h"
+#include "stem/geom.h"
 
 #include "keel/algo.h"
 #include "keel/arena.h"
 #include "keel/math.h"
 #include "keel/small_array.h"
 
-namespace keel::geom {
+using namespace keel;
+
+namespace stem::geom {
 
 namespace {
 
@@ -1195,4 +1197,4 @@ Result<MatchpairsResult> matchpairs(MatRef<f64> cost, f64 cost_unmatched, bool m
     return res;
 }
 
-} // namespace keel::geom
+} // namespace stem::geom

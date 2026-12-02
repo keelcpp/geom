@@ -1,4 +1,4 @@
-#include "keel/geom.h"
+#include <stem/geom.h>
 #include "keel/format.h"
 #include "keel/math.h"
 #include "keel/string.h"
@@ -30,21 +30,21 @@ void check_near(keel::f64 got, keel::f64 expected, keel::f64 tol, const char* ex
 void test_polygon_and_hull() {
     const keel::f64 sq_x[4] = {0.0, 2.0, 2.0, 0.0};
     const keel::f64 sq_y[4] = {0.0, 0.0, 3.0, 3.0};
-    CHECK(!keel::geom::polyarea({sq_x, 4}, {sq_y, 3}).is_ok());
-    CHECK_NEAR(keel::geom::polyarea({sq_x, 4}, {sq_y, 4}).value(), 6.0, 1e-14);
-    CHECK(keel::geom::inpolygon_point(1.0, 1.5, {sq_x, 4}, {sq_y, 4}).value());
-    CHECK(!keel::geom::inpolygon_point(3.0, 1.5, {sq_x, 4}, {sq_y, 4}).value());
-    CHECK(keel::geom::inpolygon_point(0.0, 0.0, {sq_x, 4}, {sq_y, 4}).value());
-    CHECK(keel::geom::inpolygon_point(2.0, 1.5, {sq_x, 4}, {sq_y, 4}).value());
-    CHECK(keel::geom::inpolygon_point(1.0, 3.0, {sq_x, 4}, {sq_y, 4}).value());
-    CHECK(keel::geom::inpolygon_point(keel::kNaN, 1.0, {sq_x, 4}, {sq_y, 4}).error() ==
+    CHECK(!stem::geom::polyarea({sq_x, 4}, {sq_y, 3}).is_ok());
+    CHECK_NEAR(stem::geom::polyarea({sq_x, 4}, {sq_y, 4}).value(), 6.0, 1e-14);
+    CHECK(stem::geom::inpolygon_point(1.0, 1.5, {sq_x, 4}, {sq_y, 4}).value());
+    CHECK(!stem::geom::inpolygon_point(3.0, 1.5, {sq_x, 4}, {sq_y, 4}).value());
+    CHECK(stem::geom::inpolygon_point(0.0, 0.0, {sq_x, 4}, {sq_y, 4}).value());
+    CHECK(stem::geom::inpolygon_point(2.0, 1.5, {sq_x, 4}, {sq_y, 4}).value());
+    CHECK(stem::geom::inpolygon_point(1.0, 3.0, {sq_x, 4}, {sq_y, 4}).value());
+    CHECK(stem::geom::inpolygon_point(keel::kNaN, 1.0, {sq_x, 4}, {sq_y, 4}).error() ==
           keel::ErrorCode::InvalidArgument);
-    CHECK(keel::geom::inpolygon_point(1.0, 1.0, {sq_x, 2}, {sq_y, 2}).error() ==
+    CHECK(stem::geom::inpolygon_point(1.0, 1.0, {sq_x, 2}, {sq_y, 2}).error() ==
           keel::ErrorCode::InvalidArgument);
 
     const keel::f64 px[6] = {0.0, 2.0, 2.0, 0.0, 1.0, 0.5};
     const keel::f64 py[6] = {0.0, 0.0, 2.0, 2.0, 1.0, 1.2};
-    auto hull_res = keel::geom::convhull({px, 6}, {py, 6});
+    auto hull_res = stem::geom::convhull({px, 6}, {py, 6});
     CHECK(hull_res.is_ok());
     const auto& hull = hull_res.value();
     CHECK(hull.size() == 5);
@@ -52,31 +52,31 @@ void test_polygon_and_hull() {
 
     const keel::f64 px_nan[5] = {0.0, 2.0, keel::kNaN, 2.0, 0.0};
     const keel::f64 py_nan[5] = {0.0, 0.0, 1.0, 2.0, 2.0};
-    auto hull_nan = keel::geom::convhull({px_nan, 5}, {py_nan, 5}).value();
+    auto hull_nan = stem::geom::convhull({px_nan, 5}, {py_nan, 5}).value();
     CHECK(hull_nan.size() == 5 && hull_nan[0] == hull_nan[4]);
 
-    auto bnd = keel::geom::boundary({px, 6}, {py, 6}, 0.0);
+    auto bnd = stem::geom::boundary({px, 6}, {py, 6}, 0.0);
     CHECK(bnd.is_ok() && bnd.value().size() == 5);
-    CHECK(!keel::geom::boundary({px, 6}, {py, 6}, -0.1).is_ok());
-    CHECK(!keel::geom::boundary({px, 6}, {py, 6}, 1.5).is_ok());
+    CHECK(!stem::geom::boundary({px, 6}, {py, 6}, -0.1).is_ok());
+    CHECK(!stem::geom::boundary({px, 6}, {py, 6}, 1.5).is_ok());
 }
 
 void test_delaunay_and_griddata() {
-    using keel::geom::ScatteredMethod;
+    using stem::geom::ScatteredMethod;
 
     const keel::f64 sx[4] = {0.0, 1.0, 1.0, 0.0};
     const keel::f64 sy[4] = {0.0, 0.0, 1.0, 1.0};
-    auto sq_tris = keel::geom::delaunay({sx, 4}, {sy, 4}).value();
+    auto sq_tris = stem::geom::delaunay({sx, 4}, {sy, 4}).value();
     CHECK(sq_tris.size() == 2);
 
     const keel::f64 tx[5] = {0.0, 1e-7, 1e-7, 0.0, 0.5e-7};
     const keel::f64 ty[5] = {0.0, 0.0, 1e-7, 1e-7, 0.5e-7};
-    auto tiny_tris = keel::geom::delaunay({tx, 5}, {ty, 5}).value();
+    auto tiny_tris = stem::geom::delaunay({tx, 5}, {ty, 5}).value();
     CHECK(tiny_tris.size() == 4);
 
     const keel::f64 x[5] = {0.0, 1.0, 1.0, 0.0, 0.5};
     const keel::f64 y[5] = {0.0, 0.0, 1.0, 1.0, 0.5};
-    auto tris = keel::geom::delaunay({x, 5}, {y, 5}).value();
+    auto tris = stem::geom::delaunay({x, 5}, {y, 5}).value();
     CHECK(tris.size() == 4);
 
     keel::Array<keel::f64> gx;
@@ -91,14 +91,14 @@ void test_delaunay_and_griddata() {
             gv.push_back(2.0 * xx + 3.0 * yy + 1.0);
         }
     }
-    auto big_tris = keel::geom::delaunay(gx.as_ref(), gy.as_ref()).value();
-    auto big_hull = keel::geom::convhull(gx.as_ref(), gy.as_ref()).value();
+    auto big_tris = stem::geom::delaunay(gx.as_ref(), gy.as_ref()).value();
+    auto big_hull = stem::geom::convhull(gx.as_ref(), gy.as_ref()).value();
     CHECK(big_tris.size() == 85);
     keel::f64 sum_tri_area = 0.0;
     for (const auto& t : big_tris) {
         const keel::f64 tx3[3] = {gx[t.v0], gx[t.v1], gx[t.v2]};
         const keel::f64 ty3[3] = {gy[t.v0], gy[t.v1], gy[t.v2]};
-        sum_tri_area += keel::geom::polyarea({tx3, 3}, {ty3, 3}).value();
+        sum_tri_area += stem::geom::polyarea({tx3, 3}, {ty3, 3}).value();
     }
     keel::Array<keel::f64> bhx;
     keel::Array<keel::f64> bhy;
@@ -106,19 +106,19 @@ void test_delaunay_and_griddata() {
         bhx.push_back(gx[big_hull[i]]);
         bhy.push_back(gy[big_hull[i]]);
     }
-    CHECK_NEAR(sum_tri_area, keel::geom::polyarea(bhx.as_ref(), bhy.as_ref()).value(), 1e-11);
+    CHECK_NEAR(sum_tri_area, stem::geom::polyarea(bhx.as_ref(), bhy.as_ref()).value(), 1e-11);
 
     const keel::f64 qx[3] = {2.5, 100.0, keel::kNaN};
     const keel::f64 qy[3] = {3.5, 100.0, 1.0};
     keel::f64 qout[3] = {0.0, 0.0, 0.0};
-    CHECK(keel::geom::griddata(gx.as_ref(), gy.as_ref(), gv.as_ref(), {qx, 3}, {qy, 3},
+    CHECK(stem::geom::griddata(gx.as_ref(), gy.as_ref(), gv.as_ref(), {qx, 3}, {qy, 3},
                                ScatteredMethod::Linear, {qout, 3})
               .is_ok());
     CHECK_NEAR(qout[0], 2.0 * 2.5 + 3.0 * 3.5 + 1.0, 1e-12);
     CHECK(keel::is_nan(qout[1]));
     CHECK(keel::is_nan(qout[2]));
 
-    CHECK(keel::geom::griddata(gx.as_ref(), gy.as_ref(), gv.as_ref(), {qx, 3}, {qy, 3},
+    CHECK(stem::geom::griddata(gx.as_ref(), gy.as_ref(), gv.as_ref(), {qx, 3}, {qy, 3},
                                ScatteredMethod::Natural, {qout, 3})
               .is_ok());
     CHECK_NEAR(qout[0], 2.0 * 2.5 + 3.0 * 3.5 + 1.0, 1e-11);
@@ -132,7 +132,7 @@ void test_delaunay_and_griddata() {
         qv.push_back(1.5 * xx * xx - 0.7 * xx * yy + 2.2 * yy * yy - 3.0 * xx + 1.0);
     }
     keel::f64 qcout[3] = {0.0, 0.0, 0.0};
-    CHECK(keel::geom::griddata(gx.as_ref(), gy.as_ref(), qv.as_ref(), {qx, 3}, {qy, 3},
+    CHECK(stem::geom::griddata(gx.as_ref(), gy.as_ref(), qv.as_ref(), {qx, 3}, {qy, 3},
                                ScatteredMethod::Cubic, {qcout, 3})
               .is_ok());
     const keel::f64 expected_q =
@@ -145,12 +145,12 @@ void test_delaunay_and_griddata() {
     const keel::f64 q1x[2] = {0.5, keel::kNaN};
     const keel::f64 q1y[2] = {0.5, 0.5};
     keel::f64 q1out[2] = {0.0, 0.0};
-    CHECK(keel::geom::griddata({x, 5}, {y, 5}, {v5, 5}, {q1x, 2}, {q1y, 2},
+    CHECK(stem::geom::griddata({x, 5}, {y, 5}, {v5, 5}, {q1x, 2}, {q1y, 2},
                                ScatteredMethod::Nearest, {q1out, 2})
               .is_ok());
     CHECK_NEAR(q1out[0], 1.0, 1e-14);
     CHECK(keel::is_nan(q1out[1]));
-    CHECK(keel::geom::griddata({x, 5}, {y, 5}, {v5, 5}, {q1x, 2}, {q1y, 2},
+    CHECK(stem::geom::griddata({x, 5}, {y, 5}, {v5, 5}, {q1x, 2}, {q1y, 2},
                                ScatteredMethod::BiharmonicV4, {q1out, 2})
               .is_ok());
     CHECK_NEAR(q1out[0], 1.0, 1e-10);
@@ -159,7 +159,7 @@ void test_delaunay_and_griddata() {
     const keel::f64 x1[1] = {1.0};
     const keel::f64 y1[1] = {2.0};
     const keel::f64 v1[1] = {7.5};
-    CHECK(keel::geom::griddata({x1, 1}, {y1, 1}, {v1, 1}, {q1x, 2}, {q1y, 2},
+    CHECK(stem::geom::griddata({x1, 1}, {y1, 1}, {v1, 1}, {q1x, 2}, {q1y, 2},
                                ScatteredMethod::BiharmonicV4, {q1out, 2})
               .is_ok());
     CHECK_NEAR(q1out[0], 7.5, 1e-14);
@@ -169,7 +169,7 @@ void test_delaunay_and_griddata() {
     const keel::f64 nd_v[2] = {42.0, 99.0};
     const keel::f64 nd_q[6] = {9.0, keel::kNaN, 9.0, 0.0, 9.0, 0.0}; // 2x3 col-major
     keel::f64 nd_out[2] = {0.0, 0.0};
-    CHECK(keel::geom::griddatan_nearest(keel::MatRef<keel::f64>(nd_x, 2, 3), {nd_v, 2},
+    CHECK(stem::geom::griddatan_nearest(keel::MatRef<keel::f64>(nd_x, 2, 3), {nd_v, 2},
                                         keel::MatRef<keel::f64>(nd_q, 2, 3), {nd_out, 2})
               .is_ok());
     CHECK_NEAR(nd_out[0], 99.0, 1e-14);
@@ -182,7 +182,7 @@ void test_histcounts2_and_matchpairs() {
     const keel::f64 xe[3] = {0.0, 1.0, 2.0};
     const keel::f64 ye[3] = {0.0, 1.0, 2.0};
     keel::f64 counts[4] = {0.0, 0.0, 0.0, 0.0};
-    CHECK(keel::geom::histcounts2({hx, 4}, {hy, 4}, {xe, 3}, {ye, 3},
+    CHECK(stem::geom::histcounts2({hx, 4}, {hy, 4}, {xe, 3}, {ye, 3},
                                   keel::MutMatRef<keel::f64>(counts, 2, 2))
               .is_ok());
     CHECK(counts[0] == 1.0);
@@ -192,16 +192,16 @@ void test_histcounts2_and_matchpairs() {
 
     const keel::f64 bad_edges[3] = {0.0, 2.0, 1.0};
     const keel::f64 nan_edges[3] = {0.0, keel::kNaN, 2.0};
-    CHECK(keel::geom::histcounts2({hx, 4}, {hy, 4}, {bad_edges, 3}, {ye, 3},
+    CHECK(stem::geom::histcounts2({hx, 4}, {hy, 4}, {bad_edges, 3}, {ye, 3},
                                   keel::MutMatRef<keel::f64>(counts, 2, 2))
               .error() == keel::ErrorCode::InvalidArgument);
-    CHECK(keel::geom::histcounts2({hx, 4}, {hy, 4}, {xe, 3}, {nan_edges, 3},
+    CHECK(stem::geom::histcounts2({hx, 4}, {hy, 4}, {xe, 3}, {nan_edges, 3},
                                   keel::MutMatRef<keel::f64>(counts, 2, 2))
               .error() == keel::ErrorCode::InvalidArgument);
 
     const keel::f64 cost[4] = {1.0, 100.0, 100.0, 2.0};
     const keel::MatRef<keel::f64> cost_ref(cost, 2, 2);
-    auto mp_res = keel::geom::matchpairs(cost_ref, 10.0, false);
+    auto mp_res = stem::geom::matchpairs(cost_ref, 10.0, false);
     CHECK(mp_res.is_ok());
     const auto& mp = mp_res.value();
     CHECK(mp.matches.size() == 2);
@@ -209,25 +209,25 @@ void test_histcounts2_and_matchpairs() {
     CHECK(mp.matches[0].row == 0 && mp.matches[0].col == 0);
     CHECK(mp.matches[1].row == 1 && mp.matches[1].col == 1);
 
-    auto mp2 = keel::geom::matchpairs(cost_ref, 0.1, false).value();
+    auto mp2 = stem::geom::matchpairs(cost_ref, 0.1, false).value();
     CHECK(mp2.matches.empty());
     CHECK(mp2.unmatched_rows.size() == 2 && mp2.unmatched_cols.size() == 2);
 
     const keel::f64 cost_inf[4] = {1.0, keel::kInf, keel::kInf, 2.0};
     auto mp_inf =
-        keel::geom::matchpairs(keel::MatRef<keel::f64>(cost_inf, 2, 2), 10.0, false).value();
+        stem::geom::matchpairs(keel::MatRef<keel::f64>(cost_inf, 2, 2), 10.0, false).value();
     CHECK(mp_inf.matches.size() == 2);
     CHECK(mp_inf.matches[0].row == 0 && mp_inf.matches[0].col == 0);
     CHECK(mp_inf.matches[1].row == 1 && mp_inf.matches[1].col == 1);
 
     const keel::f64 cost_big[4] = {1e16, 1e18, 1e18, 2e16};
     auto mp_big =
-        keel::geom::matchpairs(keel::MatRef<keel::f64>(cost_big, 2, 2), 1e17, false).value();
+        stem::geom::matchpairs(keel::MatRef<keel::f64>(cost_big, 2, 2), 1e17, false).value();
     CHECK(mp_big.matches.size() == 2);
     CHECK(mp_big.matches[0].row == 0 && mp_big.matches[0].col == 0);
     CHECK(mp_big.matches[1].row == 1 && mp_big.matches[1].col == 1);
 
-    CHECK(!keel::geom::matchpairs(cost_ref, keel::kNaN, false).is_ok());
+    CHECK(!stem::geom::matchpairs(cost_ref, keel::kNaN, false).is_ok());
 }
 
 void dump_f64_array(const char* name, keel::ArrayRef<keel::f64> v) {
@@ -239,23 +239,23 @@ void dump_f64_array(const char* name, keel::ArrayRef<keel::f64> v) {
 }
 
 void dump_reference() {
-    using keel::geom::ScatteredMethod;
+    using stem::geom::ScatteredMethod;
 
     const keel::f64 px[5] = {0.0, 3.0, 4.0, 1.5, -1.0};
     const keel::f64 py[5] = {0.0, 0.5, 3.0, 4.5, 2.0};
-    keel::println("polyarea: %.17g", keel::geom::polyarea({px, 5}, {py, 5}).value());
+    keel::println("polyarea: %.17g", stem::geom::polyarea({px, 5}, {py, 5}).value());
 
     const keel::f64 qpx[6] = {1.5, 5.0, 0.0, 1.5, 3.5, -0.5};
     const keel::f64 qpy[6] = {2.0, 2.0, 0.0, 0.25, 1.75, 1.0};
     keel::u8 in_res[6] = {};
-    (void)keel::geom::inpolygon({qpx, 6}, {qpy, 6}, {px, 5}, {py, 5}, {in_res, 6});
+    (void)stem::geom::inpolygon({qpx, 6}, {qpy, 6}, {px, 5}, {py, 5}, {in_res, 6});
     keel::print("inpolygon:");
     for (keel::usize i = 0; i < 6; ++i) keel::print(" %d", keel::as<keel::i32>(in_res[i]));
     keel::println("");
 
     const keel::f64 cx[10] = {0.0, 2.0, 4.0, 3.5, 1.0, -0.5, 1.5, 2.2, 0.8, 3.0};
     const keel::f64 cy[10] = {0.0, -0.8, 0.5, 3.2, 3.8, 1.5, 1.2, 1.8, 2.1, 1.0};
-    auto ch = keel::geom::convhull({cx, 10}, {cy, 10}).value();
+    auto ch = stem::geom::convhull({cx, 10}, {cy, 10}).value();
     keel::Array<keel::f64> chx;
     keel::Array<keel::f64> chy;
     for (keel::usize i = 0; i + 1 < ch.size(); ++i) {
@@ -263,7 +263,7 @@ void dump_reference() {
         chy.push_back(cy[ch[i]]);
     }
     keel::println("convhull_area: %.17g",
-                  keel::geom::polyarea(chx.as_ref(), chy.as_ref()).value());
+                  stem::geom::polyarea(chx.as_ref(), chy.as_ref()).value());
     keel::println("convhull_nverts: %d", keel::as<keel::i32>(ch.size() - 1));
 
     keel::Array<keel::f64> sx;
@@ -284,19 +284,19 @@ void dump_reference() {
     const keel::f64 qgy[4] = {0.85, 2.2, 1.45, 2.9};
     keel::f64 gout[4] = {};
 
-    (void)keel::geom::griddata(sx.as_ref(), sy.as_ref(), sv.as_ref(), {qgx, 4}, {qgy, 4},
+    (void)stem::geom::griddata(sx.as_ref(), sy.as_ref(), sv.as_ref(), {qgx, 4}, {qgy, 4},
                                ScatteredMethod::Linear, {gout, 4});
     dump_f64_array("griddata_linear", gout);
-    (void)keel::geom::griddata(sx.as_ref(), sy.as_ref(), sv.as_ref(), {qgx, 4}, {qgy, 4},
+    (void)stem::geom::griddata(sx.as_ref(), sy.as_ref(), sv.as_ref(), {qgx, 4}, {qgy, 4},
                                ScatteredMethod::Nearest, {gout, 4});
     dump_f64_array("griddata_nearest", gout);
-    (void)keel::geom::griddata(sx.as_ref(), sy.as_ref(), sv.as_ref(), {qgx, 4}, {qgy, 4},
+    (void)stem::geom::griddata(sx.as_ref(), sy.as_ref(), sv.as_ref(), {qgx, 4}, {qgy, 4},
                                ScatteredMethod::Natural, {gout, 4});
     dump_f64_array("griddata_natural", gout);
-    (void)keel::geom::griddata(sx.as_ref(), sy.as_ref(), sv.as_ref(), {qgx, 4}, {qgy, 4},
+    (void)stem::geom::griddata(sx.as_ref(), sy.as_ref(), sv.as_ref(), {qgx, 4}, {qgy, 4},
                                ScatteredMethod::Cubic, {gout, 4});
     dump_f64_array("griddata_cubic", gout);
-    (void)keel::geom::griddata(sx.as_ref(), sy.as_ref(), sv.as_ref(), {qgx, 4}, {qgy, 4},
+    (void)stem::geom::griddata(sx.as_ref(), sy.as_ref(), sv.as_ref(), {qgx, 4}, {qgy, 4},
                                ScatteredMethod::BiharmonicV4, {gout, 4});
     dump_f64_array("griddata_v4", gout);
 
@@ -305,14 +305,14 @@ void dump_reference() {
     const keel::f64 xe[3] = {0.0, 1.0, 2.0};
     const keel::f64 ye[3] = {0.0, 1.0, 2.0};
     keel::f64 hc[4] = {};
-    (void)keel::geom::histcounts2({hx, 8}, {hy, 8}, {xe, 3}, {ye, 3},
+    (void)stem::geom::histcounts2({hx, 8}, {hy, 8}, {xe, 3}, {ye, 3},
                                   keel::MutMatRef<keel::f64>(hc, 2, 2));
     dump_f64_array("histcounts2", hc);
 
     const keel::f64 cm[9] = {1.0, 100.0, 4.0, 100.0, 2.0, 7.0, 5.0, 6.0, 3.0};
     const keel::MatRef<keel::f64> cm_ref(cm, 3, 3);
-    auto m_min = keel::geom::matchpairs(cm_ref, 10.0, false).value();
-    auto m_max = keel::geom::matchpairs(cm_ref, 10.0, true).value();
+    auto m_min = stem::geom::matchpairs(cm_ref, 10.0, false).value();
+    auto m_max = stem::geom::matchpairs(cm_ref, 10.0, true).value();
     keel::f64 min_tot = 0.0;
     for (const auto& pr : m_min.matches) min_tot += cm[pr.col * 3 + pr.row];
     min_tot +=

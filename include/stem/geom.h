@@ -8,7 +8,20 @@
 #include "keel/ref.h"
 #include "keel/result.h"
 
-namespace keel::geom {
+namespace stem::geom {
+
+using keel::Allocator;
+using keel::Array;
+using keel::ArrayRef;
+using keel::Error;
+using keel::f64;
+using keel::MatRef;
+using keel::MutArrayRef;
+using keel::MutByteRef;
+using keel::MutMatRef;
+using keel::Result;
+using keel::u8;
+using keel::usize;
 
 // ============================================================================
 // 1. 2D Polygons
@@ -117,4 +130,4 @@ struct MatchpairsResult {
                                                   bool maximize = false,
                                                   Allocator* alloc = nullptr);
 
-} // namespace keel::geom
+} // namespace stem::geom
