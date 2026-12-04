@@ -2,6 +2,12 @@
 
 2D/ND computational geometry, scattered-data interpolation, and linear assignment primitives built on [`keel`](https://github.com/keelcpp/keel).
 
+## SAST Tools
+
+[![PVS-Studio](https://img.shields.io/badge/PVS--Studio-SAST%20Verified-01a8e5?style=for-the-badge)](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source)
+
+[PVS-Studio](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) - static code analyzer for Enterprise (C, C++, C#, Go, and Java) and Web (JS and TS) development.
+
 ## Features
 
 - **Polygons**: `polyarea` (shoelace area), `inpolygon_point`, `inpolygon` (ray-casting with exact edge/vertex boundary inclusion).
